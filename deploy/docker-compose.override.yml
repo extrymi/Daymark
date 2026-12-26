@@ -1,0 +1,16 @@
+# Strict container hardening override (loaded automatically by `docker compose up -d`).
+# Runs non-root from PID 1, drops ALL Linux capabilities, mounts rootfs read-only,
+# forbids privilege escalation, and enforces memory/PID/CPU limits.
+services:
+  daymark:
+    user: "${PUID:-1000}:${PGID:-1000}"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 128m
+    cpus: 1.0

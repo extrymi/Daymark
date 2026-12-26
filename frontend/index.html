@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#12151f" />
+  <title>Daymark — Зарубка дня</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-root">
+    <div class="loading-screen">
+      <div class="brand-title">DAYMARK</div>
+      <div class="muted">Загрузка хижины...</div>
+    </div>
+  </div>
+  <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+  <div id="modalRoot" class="modal-root hidden" role="dialog" aria-modal="true"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+# Python bytecode & test caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+
+# Live SQLite database, rolling snapshots & user uploads (NEVER commit user data)
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Local environment & private deployment targets (secrets / server IPs)
+.env
+.env.*
+!.env.example
+!deploy/.env.deploy.example
+
+# Raw heavy art workbenches & internal dev specs/notes
+/art_sources/
+/art_preview/
+/dip-bars-kit/
+ACHIEVEMENTS.md
+ART_BIBLE.md
+CHATGPT_PROMPTS_4C.md
+CONCEPT.md
+HANDOFF.md
+PLAN.md
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.bak
