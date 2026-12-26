@@ -16,11 +16,8 @@ daymark.example.com {
         -Via
     }
 
-    reverse_proxy 127.0.0.1:8894 {
-        header_up X-Real-IP {remote_host}
-        header_up X-Forwarded-For {remote_host}
-        header_up X-Forwarded-Proto {scheme}
-    }
+    # Caddy v2 overwrites untrusted X-Forwarded-For / X-Forwarded-Proto automatically
+    reverse_proxy 127.0.0.1:8894
 }
 
 # ============================================================================
@@ -36,9 +33,5 @@ daymark.example.com {
 #         -Server
 #         -Via
 #     }
-#     reverse_proxy 127.0.0.1:8894 {
-#         header_up X-Real-IP {remote_host}
-#         header_up X-Forwarded-For {remote_host}
-#         header_up X-Forwarded-Proto {scheme}
-#     }
+#     reverse_proxy 127.0.0.1:8894
 # }
