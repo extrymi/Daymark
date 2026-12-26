@@ -13,7 +13,7 @@ import {
 } from './achievements_ui.js';
 import { apiRequest, setCsrfToken } from './api.js';
 import { renderExerciseChart, renderRpgRadar } from './charts.js';
-import { buildAudioPopoverContent, renderGameDrawer, renderGameShell } from './game_hud.js';
+import { buildAudioPopoverContent, renderGameDrawer, renderGameShell, updateGameShellInPlace } from './game_hud.js';
 import { renderHeatmapCard } from './heatmap.js';
 import { DaymarkScene, renderHeroPixelPortrait } from './scene.js';
 import { soundEngine } from './sound.js';
@@ -491,13 +491,23 @@ async function navigateToSection(section, opts = {}) {
 }
 
 function render() {
+  const gameActive = Boolean(state.dashboard && isGameMode());
+  document.body.classList.toggle('game-mode-active', gameActive);
+  if (gameActive && activeScene && !activeScene.destroyed) {
+    const existingShell = appRoot.querySelector('.game-shell');
+    const existingCanvas = existingShell && existingShell.querySelector('#worldCanvasBox canvas.world-canvas');
+    if (existingShell && existingCanvas === activeScene.canvas) {
+      syncLivingWorldSceneState();
+      updateGameShellInPlace(existingShell, buildGameShellContext());
+      renderSceneOverlays();
+      return;
+    }
+  }
   if (activeScene) {
     activeScene.destroy();
     activeScene = null;
   }
   appRoot.textContent = '';
-  const gameActive = Boolean(state.dashboard && isGameMode());
-  document.body.classList.toggle('game-mode-active', gameActive);
   if (!state.dashboard) {
     renderAuthView();
     return;
@@ -1075,10 +1085,10 @@ function refreshGameAudioPopoverDom() {
   });
 }
 
-function renderGameModeShell() {
+function buildGameShellContext() {
   const d = state.dashboard;
   const env = currentWorldEnv();
-  const shell = renderGameShell({
+  return {
     d,
     state,
     env,
@@ -1174,7 +1184,11 @@ function renderGameModeShell() {
       navigateToSection('journal', { journalSubTab: 'log' });
     },
     onLogout: performLogout,
-  });
+  };
+}
+
+function renderGameModeShell() {
+  const shell = renderGameShell(buildGameShellContext());
   appRoot.appendChild(shell);
 }
 
@@ -4117,30 +4131,14 @@ function renderSceneOverlays() {
 }
 
 /* ==================== STAGE 4C: LIVING HD-2D 1920x1080 WORLD & APPEARANCE EDITOR ==================== */
-function mountLivingWorldCanvas(box) {
+function syncLivingWorldSceneState() {
+  if (!activeScene || activeScene.destroyed || !state.dashboard) return;
   const d = state.dashboard;
   const p = d.progression;
   const gam = d.gamification;
   const lv = p ? p.level : { level: 1, unlocks: { locations: { room: true, yard: false, hill: false } } };
   const env = currentWorldEnv();
   const activeLoc = d.settings.active_location || 'room';
-
-  box.textContent = '';
-  const canvas = document.createElement('canvas');
-  canvas.width = 1920;
-  canvas.height = 1080;
-  canvas.className = 'world-canvas';
-
-  const tip = document.createElement('div');
-  tip.className = 'scene-tooltip hidden';
-
-  const timerRoot = document.createElement('div');
-  timerRoot.id = 'sceneTimerRoot';
-
-  const popRoot = document.createElement('div');
-  popRoot.id = 'scenePopoverRoot';
-
-  box.append(canvas, tip, timerRoot, popRoot);
 
   const ownedShopIds = new Set(
     ((gam && gam.shop && gam.shop.items) || [])
@@ -4151,22 +4149,10 @@ function mountLivingWorldCanvas(box) {
   ((gam && gam.relics && gam.relics.items) || []).forEach((r) => {
     relicsById[r.id] = r;
   });
-
   const previewStage = (state.sandboxPreview && typeof state.sandboxPreview.stage === 'number')
     ? state.sandboxPreview.stage
     : (p ? p.overall_body.stage : 0);
 
-  activeScene = new DaymarkScene(canvas, tip, {
-    onSwitchLocation: (locKey) => switchWorldLocation(locKey),
-    onClickHero: (info) => openScenePopover('hero', 'hero', info),
-    onClickEquipment: (zone, info) => openScenePopover('workout', zone, info),
-    onClickRelicStand: () => {
-      closeScenePopover();
-      navigateToSection('achievements', { achSubTab: 'relics' });
-      showToast('Реликвии сцены: здесь видно, как открыть и повесить каждый трофей.');
-    },
-    onClickEmpty: () => closeScenePopover(),
-  });
   activeScene.updateState({
     location: activeLoc,
     level: lv.level,
@@ -4188,18 +4174,50 @@ function mountLivingWorldCanvas(box) {
       ? (state.sceneTimer.exercise.anim || 'plank')
       : null,
   });
+
   if (state.pendingWorkoutAnim) {
     const req = typeof state.pendingWorkoutAnim === 'string'
       ? { mode: state.pendingWorkoutAnim, followUp: null }
       : state.pendingWorkoutAnim;
     state.pendingWorkoutAnim = null;
     if (req.followUp) {
-      // Play the workout exercise animation FIRST (~3.2s), then smoothly transition into level-up celebration (~2.8s)!
       activeScene.triggerWorkoutAnimation(req.mode || 'pushup', 3200, req.followUp, 2800);
     } else {
       activeScene.triggerWorkoutAnimation(req.mode || 'pushup', req.mode === 'celebrate' ? 3200 : 4200);
     }
   }
+}
+
+function mountLivingWorldCanvas(box) {
+  box.textContent = '';
+  const canvas = document.createElement('canvas');
+  canvas.width = 1920;
+  canvas.height = 1080;
+  canvas.className = 'world-canvas';
+
+  const tip = document.createElement('div');
+  tip.className = 'scene-tooltip hidden';
+
+  const timerRoot = document.createElement('div');
+  timerRoot.id = 'sceneTimerRoot';
+
+  const popRoot = document.createElement('div');
+  popRoot.id = 'scenePopoverRoot';
+
+  box.append(canvas, tip, timerRoot, popRoot);
+
+  activeScene = new DaymarkScene(canvas, tip, {
+    onSwitchLocation: (locKey) => switchWorldLocation(locKey),
+    onClickHero: (info) => openScenePopover('hero', 'hero', info),
+    onClickEquipment: (zone, info) => openScenePopover('workout', zone, info),
+    onClickRelicStand: () => {
+      closeScenePopover();
+      navigateToSection('achievements', { achSubTab: 'relics' });
+      showToast('Реликвии сцены: здесь видно, как открыть и повесить каждый трофей.');
+    },
+    onClickEmpty: () => closeScenePopover(),
+  });
+  syncLivingWorldSceneState();
 
   // Render active on-scene timer or popover after DOM attaches
   setTimeout(() => renderSceneOverlays(), 0);

@@ -17,7 +17,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
-!deploy/.env.deploy.example
 
 # Raw heavy art workbenches & internal dev specs/notes
 /art_sources/

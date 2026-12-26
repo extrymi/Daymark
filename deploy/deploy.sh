@@ -1,14 +1,7 @@
 #!/usr/bin/env bash
-# Atomic, zero-data-loss deployer & updater for Daymark over SSH.
-#
-# Safety architecture:
-# 1. Runs full local syntax + unit test suite BEFORE touching the server.
-# 2. Separates code (<DEPLOY_DIR>/app) from user database (<DEPLOY_DIR>/data).
-#    Code updates physically CANNOT overwrite or delete <DEPLOY_DIR>/data.
-# 3. Triggers an online integrity-checked SQLite pre-deploy backup if already running.
-# 4. Streams code into app.new -> atomically swaps app -> app.prev (1-command --rollback).
-# 5. Rebuilds container without `-f` (preserving docker-compose.override.yml hardening)
-#    and verifies live `/api/health` (`db_ok: true`).
+# Скрипт автоматической раскатки и обновления для моего домашнего сервера.
+# Все адреса, пути и параметры подключения хранятся исключительно локально
+# в файле deploy/.env.deploy (исключён в .gitignore).
 
 set -euo pipefail
 
@@ -22,18 +15,17 @@ if [ -f "$ENV_FILE" ]; then
 fi
 
 DEPLOY_HOST="${DEPLOY_HOST:-}"
-DEPLOY_DIR="${DEPLOY_DIR:-/mnt/storage/daymark}"
-DEPLOY_PORT="${DEPLOY_PORT:-8894}"
+DEPLOY_DIR="${DEPLOY_DIR:-/opt/daymark}"
+DEPLOY_PORT="${DEPLOY_PORT:-8080}"
 DEPLOY_TZ="${DEPLOY_TZ:-UTC}"
 
 if [ -z "$DEPLOY_HOST" ]; then
-  echo "Ошибка: не задан DEPLOY_HOST." >&2
-  echo "Скопируйте deploy/.env.deploy.example -> deploy/.env.deploy и укажите SSH-адрес сервера." >&2
+  echo "Ошибка: не задан DEPLOY_HOST в deploy/.env.deploy." >&2
   exit 1
 fi
 
 if [ "${1:-}" = "--rollback" ]; then
-  echo "[1/2] Откат кода на предыдущую версию ($DEPLOY_HOST:$DEPLOY_DIR)..."
+  echo "[1/2] Откат кода на предыдущую версию..."
   ssh "$DEPLOY_HOST" "set -euo pipefail
     cd '$DEPLOY_DIR'
     test -d app.prev || { echo 'Нет app.prev для отката!' >&2; exit 1; }
@@ -49,7 +41,7 @@ if [ "${1:-}" = "--rollback" ]; then
   exit 0
 fi
 
-echo "[1/5] Локальная проверка синтаксиса и автотестов перед деплоем..."
+echo "[1/5] Локальная проверка синтаксиса и автотестов перед раскаткой..."
 python3 -m py_compile server.py backend/*.py tests/*.py
 if command -v node >/dev/null 2>&1; then
   for f in frontend/js/*.js; do
@@ -58,7 +50,7 @@ if command -v node >/dev/null 2>&1; then
 fi
 python3 -W error::ResourceWarning -m unittest discover -s tests -q
 
-echo "[2/5] Подготовка структуры папок и страховочный снапшот БД на $DEPLOY_HOST..."
+echo "[2/5] Подготовка папок и страховочный снапшот БД..."
 ssh "$DEPLOY_HOST" "set -euo pipefail
   mkdir -p '$DEPLOY_DIR/app' '$DEPLOY_DIR/data'
   chmod 700 '$DEPLOY_DIR/data'
@@ -72,7 +64,7 @@ ssh "$DEPLOY_HOST" "set -euo pipefail
   fi
 "
 
-echo "[3/5] Установка compose-файлов (только если ещё не созданы на сервере)..."
+echo "[3/5] Проверка compose-файлов..."
 scp -q deploy/docker-compose.prod.yml deploy/docker-compose.override.yml "$DEPLOY_HOST:/tmp/"
 ssh "$DEPLOY_HOST" "set -euo pipefail
   if [ ! -f '$DEPLOY_DIR/docker-compose.yml' ]; then
@@ -88,7 +80,7 @@ ssh "$DEPLOY_HOST" "set -euo pipefail
   chmod 644 '$DEPLOY_DIR/docker-compose.yml' '$DEPLOY_DIR/docker-compose.override.yml'
 "
 
-echo "[4/5] Атомарная отправка только кода в $DEPLOY_DIR/app (папка data/ не затрагивается)..."
+echo "[4/5] Атомарная отправка кода в app/ (папка data/ не затрагивается)..."
 tar -czf - \
   --exclude='__pycache__' \
   --exclude='*.pyc' \
@@ -107,7 +99,7 @@ tar -czf - \
   mv app.new app
 "
 
-echo "[5/5] Пересборка контейнера и проверка здоровья сервиса и SQLite..."
+echo "[5/5] Пересборка контейнера и проверка /api/health..."
 ssh "$DEPLOY_HOST" "set -euo pipefail
   cd '$DEPLOY_DIR'
   docker compose config -q
@@ -124,4 +116,4 @@ ssh "$DEPLOY_HOST" "set -euo pipefail
   exit 1
 "
 
-echo "Готово! Daymark успешно обновлён и работает на $DEPLOY_HOST (127.0.0.1:${DEPLOY_PORT})."
+echo "Готово! Обновление успешно установлено."

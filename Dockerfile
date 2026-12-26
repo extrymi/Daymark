@@ -12,7 +12,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# tzdata: official IANA timezones for accurate day boundaries (Europe/Moscow, Europe/Samara, etc.)
+# tzdata: official IANA timezones for accurate day boundaries (Europe/Moscow, Asia/Tokyo, etc.)
 # su-exec: 10KB privilege drop so host ./data bind-mount permissions always match PUID:PGID cleanly
 RUN apk add --no-cache tzdata su-exec \
     && addgroup -g 1000 -S daymark \

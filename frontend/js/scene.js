@@ -49,7 +49,7 @@ const YARD_DIPS = { cx: 622, footY: 506 };
 const HILL_BAR = { cx: 214, footY: 474, scale: 0.88 };
 const HILL_DIPS = { cx: 760, footY: 488 };
 const ROOM_DOOR_BAR = { cx: 870, y: 124 };
-const ROOM_WIN_DIPS = { cx: 534, y: 326 };
+const ROOM_WIN_DIPS = { cx: 534, y: 332 };
 
 // Exact pixel-measured wooden bench seat coordinates & 1:1 head-calibrated scale multipliers (logical 960x540)
 const BENCH_DECLINE = {
@@ -1460,7 +1460,7 @@ export class DaymarkScene {
           const dx = ROOM_WIN_DIPS.cx - dw * gripCxRatio;
           const dy = poleY - dh * gripYRatio;
 
-          drawShadow(26, 7, ROOM_WIN_DIPS.cx, footY);
+          drawShadow(26, 7, ROOM_WIN_DIPS.cx, Math.max(footY + 2, Math.round(dy + dh + 3)));
           ctx.drawImage(sprite, dx, dy, dw, dh);
 
           // Circular wooden pole front caps fit snugly inside the open inverted-U arches of both hands!

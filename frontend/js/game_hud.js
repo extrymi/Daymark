@@ -24,34 +24,7 @@ const LOCATION_ITEMS = [
   { key: 'hill', icon: '🔥', label: 'Поляна', req: 10 },
 ];
 
-export function renderGameShell(ctx) {
-  const {
-    d,
-    state,
-    env,
-    soundEngine,
-    makeLivePortraitCanvas,
-    stageRingColor,
-    mountWorldBox,
-    onSwitchLocation,
-    onSwitchUiMode,
-    onToggleSound,
-    onToggleAmbient,
-    onSetAmbientVolume,
-    onToggleMusic,
-    onSetMusicVolume,
-    onNextTrack,
-    onToggleSickMode,
-    onOpenDrawer,
-    onCloseDrawer,
-    onToggleAudioMenu,
-    onReminderDo,
-    onReminderMute,
-    onReminderLater,
-    onRenderDrawerContent,
-    onLogout,
-  } = ctx;
-
+function extractHudVars(d) {
   const p = d.progression;
   const h = d.heatmap;
   const gam = d.gamification;
@@ -60,11 +33,30 @@ export function renderGameShell(ctx) {
   const body = p ? p.overall_body : { stage: 0, title: 'Новичок' };
   const activeLoc = (d.settings && d.settings.active_location) || 'room';
   const sickActive = Boolean(gam && gam.sick_mode && gam.sick_mode.active);
+  return { p, h, gam, lv, tn, body, activeLoc, sickActive };
+}
 
-  const shell = document.createElement('div');
-  shell.className = 'game-shell';
+function buildGameTopHud(ctx) {
+  const {
+    d,
+    state,
+    env,
+    soundEngine,
+    makeLivePortraitCanvas,
+    stageRingColor,
+    onSwitchLocation,
+    onSwitchUiMode,
+    onToggleSound,
+    onToggleAmbient,
+    onSetAmbientVolume,
+    onToggleMusic,
+    onSetMusicVolume,
+    onNextTrack,
+    onOpenDrawer,
+    onToggleAudioMenu,
+  } = ctx;
+  const { h, gam, lv, tn, body, activeLoc } = extractHudVars(d);
 
-  // ==================== TOP RPG HUD ====================
   const hudTop = document.createElement('header');
   hudTop.className = 'game-hud-top';
 
@@ -179,7 +171,7 @@ export function renderGameShell(ctx) {
     actionsCluster.appendChild(coinBtn);
   }
 
-  // Compact Audio Popover Button (opens unified Atmosphere + Music volume sliders cleanly)
+  // Compact Audio Popover Button
   const audioWrap = document.createElement('div');
   audioWrap.className = 'game-audio-wrap';
   const sndEnabled = Boolean(d.settings && d.settings.sound_enabled);
@@ -229,24 +221,13 @@ export function renderGameShell(ctx) {
 
   topRight.appendChild(actionsCluster);
   hudTop.appendChild(topRight);
-  shell.appendChild(hudTop);
+  return hudTop;
+}
 
-  // ==================== CENTER LIVE HD-2D STAGE ====================
-  const stageWrap = document.createElement('main');
-  stageWrap.className = 'game-stage-wrap';
+function buildGameMobileLocStrip(ctx) {
+  const { d, env, onSwitchLocation } = ctx;
+  const { lv, activeLoc } = extractHudVars(d);
 
-  const stageFrame = document.createElement('div');
-  stageFrame.className = 'game-stage-frame';
-
-  const canvasBox = document.createElement('div');
-  canvasBox.id = 'worldCanvasBox';
-  canvasBox.className = 'world-canvas-box game-canvas-box';
-  mountWorldBox(canvasBox);
-
-  stageFrame.appendChild(canvasBox);
-  stageWrap.appendChild(stageFrame);
-
-  // Mobile-only compact location & weather strip directly below the 16:9 stage
   const mobStrip = document.createElement('div');
   mobStrip.className = 'game-mobile-loc-strip';
   const mobLocs = document.createElement('div');
@@ -265,11 +246,22 @@ export function renderGameShell(ctx) {
   mobEnv.className = 'game-env-chip sm';
   mobEnv.textContent = `${(SEASONS[env.season] || SEASONS.autumn).name} · ${WEATHER_RU[env.weather] || env.weather}`;
   mobStrip.append(mobLocs, mobEnv);
-  stageWrap.appendChild(mobStrip);
+  return mobStrip;
+}
 
-  shell.appendChild(stageWrap);
+function buildGameBottomHud(ctx) {
+  const {
+    d,
+    state,
+    onToggleSickMode,
+    onOpenDrawer,
+    onCloseDrawer,
+    onReminderDo,
+    onReminderMute,
+    onReminderLater,
+  } = ctx;
+  const { p, h, gam, body, sickActive } = extractHudVars(d);
 
-  // ==================== BOTTOM RPG DIALOGUE + DOCK ====================
   const hudBottom = document.createElement('footer');
   hudBottom.className = 'game-hud-bottom';
 
@@ -347,7 +339,7 @@ export function renderGameShell(ctx) {
   dlgRight.append(rhythmMini, teaBtn);
   dlgStrip.append(dlgMain, dlgRight);
 
-  // Mobile Portrait Quick-Deck (fills dead portrait space naturally on phones; hidden on desktop)
+  // Mobile Portrait Quick-Deck
   const mobDeck = document.createElement('div');
   mobDeck.className = 'game-mobile-deck';
 
@@ -429,7 +421,7 @@ export function renderGameShell(ctx) {
     mobDeck.appendChild(achBtn);
   }
 
-  // RPG Bottom Dock Bar (all 6 core sections natively accessible in 1 click)
+  // RPG Bottom Dock Bar
   const dock = document.createElement('nav');
   dock.className = 'game-dock';
   dock.setAttribute('aria-label', 'Игровое меню Daymark');
@@ -437,7 +429,7 @@ export function renderGameShell(ctx) {
   const todaySets = h.rhythm.today_sets || 0;
   const unlockedAch = (gam && gam.summary && gam.summary.unlocked_count) || 0;
   const dockItems = [
-    { id: 'journal', icon: '📖', label: 'Летопись', badge: todaySets > 0 ? String(todaySets) : '!' , badgeKind: todaySets > 0 ? 'emerald' : 'accent' },
+    { id: 'journal', icon: '📖', label: 'Летопись', badge: todaySets > 0 ? String(todaySets) : '!', badgeKind: todaySets > 0 ? 'emerald' : 'accent' },
     { id: 'hero', icon: '⚔️', label: 'Герой', badge: `Ст.${body.stage}`, badgeKind: 'muted' },
     { id: 'achievements', icon: '🏆', label: 'Трофеи', badge: unlockedAch > 0 ? String(unlockedAch) : null, badgeKind: 'accent' },
     { id: 'shop', icon: '🕯', label: 'Лавка', badge: null },
@@ -471,7 +463,46 @@ export function renderGameShell(ctx) {
   });
 
   hudBottom.append(dlgStrip, mobDeck, dock);
-  shell.appendChild(hudBottom);
+  return hudBottom;
+}
+
+export function renderGameShell(ctx) {
+  const {
+    d,
+    state,
+    mountWorldBox,
+    onCloseDrawer,
+    onOpenDrawer,
+    onSwitchUiMode,
+    onToggleAudioMenu,
+    onRenderDrawerContent,
+    onLogout,
+  } = ctx;
+
+  const shell = document.createElement('div');
+  shell.className = 'game-shell';
+
+  shell.appendChild(buildGameTopHud(ctx));
+
+  // ==================== CENTER LIVE HD-2D STAGE ====================
+  const stageWrap = document.createElement('main');
+  stageWrap.className = 'game-stage-wrap';
+
+  const stageFrame = document.createElement('div');
+  stageFrame.className = 'game-stage-frame';
+
+  const canvasBox = document.createElement('div');
+  canvasBox.id = 'worldCanvasBox';
+  canvasBox.className = 'world-canvas-box game-canvas-box';
+  mountWorldBox(canvasBox);
+
+  stageFrame.appendChild(canvasBox);
+  stageWrap.appendChild(stageFrame);
+  stageWrap.appendChild(buildGameMobileLocStrip(ctx));
+  shell.appendChild(stageWrap);
+
+  // ==================== BOTTOM RPG DIALOGUE + DOCK ====================
+  shell.appendChild(buildGameBottomHud(ctx));
 
   // ==================== SLIDE-OUT RPG DRAWER ROOT ====================
   const drawerRoot = document.createElement('div');
@@ -485,7 +516,6 @@ export function renderGameShell(ctx) {
     }
   });
 
-  // Render open drawer if active
   renderGameDrawer(drawerRoot, {
     d,
     state,
@@ -497,6 +527,38 @@ export function renderGameShell(ctx) {
   });
 
   return shell;
+}
+
+export function updateGameShellInPlace(shell, ctx) {
+  if (!shell) return;
+  const { d, state, onCloseDrawer, onOpenDrawer, onSwitchUiMode, onRenderDrawerContent, onLogout } = ctx;
+
+  const oldTop = shell.querySelector('.game-hud-top');
+  const newTop = buildGameTopHud(ctx);
+  if (oldTop) shell.replaceChild(newTop, oldTop);
+
+  const stageWrap = shell.querySelector('.game-stage-wrap');
+  const oldMobStrip = stageWrap && stageWrap.querySelector('.game-mobile-loc-strip');
+  if (stageWrap && oldMobStrip) {
+    stageWrap.replaceChild(buildGameMobileLocStrip(ctx), oldMobStrip);
+  }
+
+  const oldBottom = shell.querySelector('.game-hud-bottom');
+  const newBottom = buildGameBottomHud(ctx);
+  if (oldBottom) shell.replaceChild(newBottom, oldBottom);
+
+  const drawerRoot = shell.querySelector('#gameDrawerRoot');
+  if (drawerRoot) {
+    renderGameDrawer(drawerRoot, {
+      d,
+      state,
+      onCloseDrawer,
+      onOpenDrawer,
+      onSwitchUiMode,
+      onRenderDrawerContent,
+      onLogout,
+    });
+  }
 }
 
 export function buildAudioPopoverContent(container, opts) {
@@ -591,57 +653,8 @@ export function buildAudioPopoverContent(container, opts) {
   }
 }
 
-export function renderGameDrawer(root, ctx) {
-  if (!root) return;
-  const { d, state, onCloseDrawer, onSwitchUiMode, onRenderDrawerContent, onLogout } = ctx;
-
-  // Sync active highlight on dock & top HUD buttons without re-rendering canvas!
-  document.querySelectorAll('.game-dock-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.drawerId === state.gameDrawer);
-  });
-  const heroHud = document.querySelector('.game-hero-hud');
-  if (heroHud) heroHud.classList.toggle('active', state.gameDrawer === 'hero');
-  const coinBtn = document.querySelector('.game-hud-btn.coin');
-  if (coinBtn) coinBtn.classList.toggle('active', state.gameDrawer === 'shop');
-
-  root.textContent = '';
-  const drawerId = state.gameDrawer;
-  if (!drawerId || !DRAWER_META[drawerId]) return;
-
-  const meta = DRAWER_META[drawerId];
-
-  const backdrop = document.createElement('div');
-  backdrop.className = 'game-drawer-backdrop';
-  backdrop.addEventListener('click', onCloseDrawer);
-
-  const panel = document.createElement('aside');
-  panel.className = `game-drawer drawer-${drawerId}`;
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', meta.title);
-  panel.addEventListener('click', (e) => e.stopPropagation());
-
-  // Mobile grab handle
-  const grab = document.createElement('div');
-  grab.className = 'game-drawer-grab';
-  panel.appendChild(grab);
-
-  // Sticky Drawer Header
-  const head = document.createElement('div');
-  head.className = 'game-drawer-head';
-
-  const titleWrap = document.createElement('div');
-  titleWrap.className = 'game-drawer-title-wrap';
-  const ico = document.createElement('span');
-  ico.className = 'game-drawer-ico';
-  ico.textContent = meta.icon;
-  const title = document.createElement('h2');
-  title.className = 'game-drawer-title';
-  title.textContent = meta.title;
-  titleWrap.append(ico, title);
-
-  const headRight = document.createElement('div');
-  headRight.className = 'inline-row';
-
+function populateDrawerHeaderRight(headRight, drawerId, d, onLogout, onSwitchUiMode, onCloseDrawer) {
+  headRight.textContent = '';
   if (drawerId === 'settings') {
     const outBtn = document.createElement('button');
     outBtn.type = 'button';
@@ -667,11 +680,99 @@ export function renderGameDrawer(root, ctx) {
   closeBtn.textContent = '✕';
   closeBtn.addEventListener('click', onCloseDrawer);
   headRight.appendChild(closeBtn);
+}
+
+export function renderGameDrawer(root, ctx) {
+  if (!root) return;
+  const { d, state, onCloseDrawer, onSwitchUiMode, onRenderDrawerContent, onLogout } = ctx;
+
+  // Sync active highlight on dock & top HUD buttons without re-rendering canvas
+  document.querySelectorAll('.game-dock-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.drawerId === state.gameDrawer);
+  });
+  const heroHud = document.querySelector('.game-hero-hud');
+  if (heroHud) heroHud.classList.toggle('active', state.gameDrawer === 'hero');
+  const coinBtn = document.querySelector('.game-hud-btn.coin');
+  if (coinBtn) coinBtn.classList.toggle('active', state.gameDrawer === 'shop');
+
+  const drawerId = state.gameDrawer;
+  if (!drawerId || !DRAWER_META[drawerId]) {
+    root.textContent = '';
+    return;
+  }
+
+  const meta = DRAWER_META[drawerId];
+  const existingPanel = root.querySelector('.game-drawer');
+  const existingBackdrop = root.querySelector('.game-drawer-backdrop');
+
+  // If a drawer is already open, update its content IN PLACE without re-running slide animation
+  // and preserve vertical scroll position when interacting inside the same drawer!
+  if (existingPanel && existingBackdrop) {
+    const sameDrawer = existingPanel.dataset.drawerId === drawerId;
+    const body = existingPanel.querySelector('.game-drawer-body');
+    const savedScroll = sameDrawer && body ? body.scrollTop : 0;
+
+    existingBackdrop.classList.add('is-steady');
+    existingPanel.className = `game-drawer is-steady drawer-${drawerId}`;
+    existingPanel.dataset.drawerId = drawerId;
+    existingPanel.setAttribute('aria-label', meta.title);
+
+    const icoEl = existingPanel.querySelector('.game-drawer-ico');
+    const titleEl = existingPanel.querySelector('.game-drawer-title');
+    const headRight = existingPanel.querySelector('.game-drawer-head .inline-row');
+    if (icoEl) icoEl.textContent = meta.icon;
+    if (titleEl) titleEl.textContent = meta.title;
+    if (headRight) {
+      populateDrawerHeaderRight(headRight, drawerId, d, onLogout, onSwitchUiMode, onCloseDrawer);
+    }
+
+    if (body) {
+      body.textContent = '';
+      const contentEl = onRenderDrawerContent(drawerId);
+      if (contentEl) body.appendChild(contentEl);
+      body.scrollTop = savedScroll;
+    }
+    return;
+  }
+
+  // Drawer was closed -> mount fresh backdrop & panel so entry slide animation plays cleanly once
+  root.textContent = '';
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'game-drawer-backdrop';
+  backdrop.addEventListener('click', onCloseDrawer);
+
+  const panel = document.createElement('aside');
+  panel.className = `game-drawer drawer-${drawerId}`;
+  panel.dataset.drawerId = drawerId;
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', meta.title);
+  panel.addEventListener('click', (e) => e.stopPropagation());
+
+  const grab = document.createElement('div');
+  grab.className = 'game-drawer-grab';
+  panel.appendChild(grab);
+
+  const head = document.createElement('div');
+  head.className = 'game-drawer-head';
+
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'game-drawer-title-wrap';
+  const ico = document.createElement('span');
+  ico.className = 'game-drawer-ico';
+  ico.textContent = meta.icon;
+  const title = document.createElement('h2');
+  title.className = 'game-drawer-title';
+  title.textContent = meta.title;
+  titleWrap.append(ico, title);
+
+  const headRight = document.createElement('div');
+  headRight.className = 'inline-row';
+  populateDrawerHeaderRight(headRight, drawerId, d, onLogout, onSwitchUiMode, onCloseDrawer);
 
   head.append(titleWrap, headRight);
   panel.appendChild(head);
 
-  // Scrollable Drawer Body
   const body = document.createElement('div');
   body.className = 'game-drawer-body';
   const contentEl = onRenderDrawerContent(drawerId);

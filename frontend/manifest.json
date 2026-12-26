@@ -1,7 +1,7 @@
 {
   "name": "Daymark — Зарубка дня",
   "short_name": "Daymark",
-  "description": "Уютная self-hosted инди-RPG летопись домашних тренировок",
+  "description": "Уютная инди-RPG летопись домашних тренировок",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#10131c",
